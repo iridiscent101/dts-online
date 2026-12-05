@@ -2,7 +2,7 @@
      outside the Records Unit ("Send to kiosk", KioskSigningRequestController), whose signature then fills this pad.
      Optional for now, like the recipient's name; dts-workflow-routing enables it only for Release. The PNG goes in
      workflow[recipient_signature]. --}}
-<div class="dts-field dts-field-wide dts-release-signature" data-release-signature data-kiosk-url="{{ route('platform.kiosk-signing.store', $document) }}" hidden>
+<div class="dts-field dts-field-wide dts-release-signature dts-cue-outside" data-release-signature data-kiosk-url="{{ route('platform.kiosk-signing.store', $document) }}" hidden>
     <div class="dts-release-signature-head">
         <span class="dts-release-signature-label" id="{{ $id }}-label">Recipient's signature <span class="dts-optional">Optional</span></span>
         <button type="button" class="dts-button dts-button-secondary" data-kiosk-send><x-orchid-icon path="bs.display" /> Send to kiosk</button>

@@ -326,7 +326,7 @@ class SchoolSeeder extends Seeder
         [514, 'San Antonio North ES'],
         [515, 'San Antonio South ES'],
         [516, 'San Fabian ES'],
-        [517, 'San Fernando ES'],
+        [517, 'San Fernando IS'],
         [518, 'San Juan ES'],
         [520, 'San Leonardo ES'],
         [521, 'San Luis ES'],

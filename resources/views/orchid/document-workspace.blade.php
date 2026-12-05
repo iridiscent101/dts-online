@@ -25,18 +25,18 @@
 
     <div class="dts-workspace-tabs" role="tablist" aria-label="Document sections">
         <button type="button" id="dts-workspace-details-tab" role="tab" aria-selected="true" aria-controls="dts-workspace-details" tabindex="0" data-workspace-tab="details">Details</button>
-        <button type="button" id="dts-workspace-routing-tab" role="tab" aria-selected="false" aria-controls="dts-workspace-routing" tabindex="-1" data-workspace-tab="routing">Routing &amp; History @if ($everydayActions->isNotEmpty())<span class="dts-tab-badge">Action needed</span>@endif</button>
+        <button type="button" id="dts-workspace-routing-tab" role="tab" aria-selected="false" aria-controls="dts-workspace-routing" tabindex="-1" data-workspace-tab="routing" @class(['dts-cue' => $everydayActions->isNotEmpty()])>Routing &amp; History @if ($everydayActions->isNotEmpty())<span class="dts-tab-badge">Action needed</span>@endif</button>
     </div>
 
     <div id="dts-workspace-details" class="dts-workspace-panels dts-workspace-panels-single" role="tabpanel" aria-labelledby="dts-workspace-details-tab" data-workspace-panel="details">
         <section class="dts-workspace-panel" aria-labelledby="dts-workspace-details-heading">
             @if ($canRoute)
                 {{-- The routing form lives on the other tab; this makes the next step visible. It scrolls with the details. --}}
-                <div class="dts-workspace-next">
+                <div class="dts-workspace-next" data-next-up>
                     <x-orchid-icon path="bs.signpost-split" />
                     @if ($everydayActions->isNotEmpty())
                         <p><strong>Routing actions available.</strong> {{ $nextStep }}</p>
-                        <button type="button" class="dts-button dts-button-primary" data-workspace-take-action>Take action <x-orchid-icon path="bs.arrow-right" /></button>
+                        <button type="button" class="dts-button dts-button-primary dts-cue" data-workspace-take-action>Take action <x-orchid-icon path="bs.arrow-right" /></button>
                     @elseif ($canRestore)
                         <p><strong>Route finished.</strong> Restore reopens a route for processing.</p>
                         <button type="button" class="dts-button dts-button-secondary" data-workspace-take-action>Restore options <x-orchid-icon path="bs.arrow-right" /></button>

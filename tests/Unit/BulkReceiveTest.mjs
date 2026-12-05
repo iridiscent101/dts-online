@@ -7,19 +7,19 @@ const source = readFileSync(new URL('../../resources/js/dts.js', import.meta.url
 const marker = "document.addEventListener('click', async (event) => {\n    const button = event.target.closest('[data-records-bulk-receive]');";
 const start = source.indexOf(marker);
 assert.ok(start >= 0, 'Bulk Receive handler must exist');
-const code = source.slice(start, source.indexOf('\n});', start) + 4);
+const code = source.slice(start, source.indexOf('\n}, true);', start) + 10);
 
 async function receive(fetchResponse, confirmed = true) {
-    const result = { calls: 0, visits: 0, alert: '', title: '', toast: '' };
+    const result = { calls: 0, confirmations: 0, visits: 0, alert: '', title: '', toast: '' };
     const rows = ['A', 'B'].map(id => ({ checked: true, dataset: { receiveOffice: 'SDO-Records Unit', receiveUrl: id, trackingNumber: id } }));
     const queue = { inert: false, querySelectorAll: () => rows };
     const button = { disabled: false, closest: () => queue };
     let handler;
     runInNewContext(code, {
         FormData,
-        document: { addEventListener: (_, fn) => { handler = fn; }, querySelector: () => ({ content: 'csrf' }) },
+        document: { addEventListener: (_, fn, capture) => { assert.equal(capture, true); handler = fn; }, querySelector: () => ({ content: 'csrf' }) },
         dtsDialog: {
-            confirm: async () => confirmed,
+            confirm: async () => { result.confirmations++; return confirmed; },
             alert: async (text, options) => { result.alert = text; result.title = options.title; },
         },
         pageLoading: { show() {}, hide() {} },
@@ -45,6 +45,7 @@ async function receive(fetchResponse, confirmed = true) {
 test('bulk receipt handles a stale row without retrying successful receipts', async () => {
     const result = await receive(async () => ({ ok: false, json: async () => ({ message: 'Already received' }) }));
     assert.equal(result.calls, 2);
+    assert.equal(result.confirmations, 1);
     assert.equal(result.visits, 1);
     assert.equal(result.rows[0].checked, false);
     assert.equal(result.rows[1].checked, true);
@@ -55,6 +56,7 @@ test('bulk receipt handles a stale row without retrying successful receipts', as
 test('cancelled confirmation sends no requests', async () => {
     const result = await receive(() => assert.fail('No request expected'), false);
     assert.equal(result.calls, 0);
+    assert.equal(result.confirmations, 1);
     assert.equal(result.visits, 0);
 });
 

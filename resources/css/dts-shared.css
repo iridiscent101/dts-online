@@ -56,16 +56,17 @@
     cursor: not-allowed;
 }
 
-:where(button, input[type="button"], input[type="submit"], input[type="reset"], a.dts-button, a.btn, summary.dts-button, [role="button"]):not(:disabled, [aria-disabled="true"]) {
+/* Buttons lift off the page with a small shadow; choices in a suggestion list are rows, not buttons, so they stay flat. */
+:where(button, input[type="button"], input[type="submit"], input[type="reset"], a.dts-button, a.btn, summary.dts-button, [role="button"]):not(:disabled, [aria-disabled="true"], [role="option"]) {
     box-shadow: 0 2px 0 rgb(29 42 58 / 14%), 0 4px 8px rgb(29 42 58 / 10%);
     transition: box-shadow 150ms ease;
 }
 
-:where(button, input[type="button"], input[type="submit"], input[type="reset"], a.dts-button, a.btn, summary.dts-button, [role="button"]):not(:disabled, [aria-disabled="true"]):is(:hover, :focus-visible) {
+:where(button, input[type="button"], input[type="submit"], input[type="reset"], a.dts-button, a.btn, summary.dts-button, [role="button"]):not(:disabled, [aria-disabled="true"], [role="option"]):is(:hover, :focus-visible) {
     box-shadow: 0 3px 0 rgb(29 42 58 / 16%), 0 6px 12px rgb(29 42 58 / 12%);
 }
 
-:where(button, input[type="button"], input[type="submit"], input[type="reset"], a.dts-button, a.btn, summary.dts-button, [role="button"]):not(:disabled, [aria-disabled="true"]):active {
+:where(button, input[type="button"], input[type="submit"], input[type="reset"], a.dts-button, a.btn, summary.dts-button, [role="button"]):not(:disabled, [aria-disabled="true"], [role="option"]):active {
     box-shadow: 0 1px 0 rgb(29 42 58 / 14%), 0 2px 4px rgb(29 42 58 / 8%);
 }
 
@@ -605,7 +606,9 @@ dts-signature-pad.is-invalid .dts-signature-box {
 }
 
 /* Present for form validation and FormData only; the canvas is what people see and use. */
-.dts-signature-value {
+/* Two classes, so form rules like `.dts-field input { width: 100% }` cannot stretch it: at full width this 1px field
+   pushed the workspace's Routing panel into a sideways scrollbar whenever Release was picked. */
+.dts-signature-box .dts-signature-value {
     position: absolute;
     bottom: 0;
     left: 50%;
@@ -653,4 +656,87 @@ dts-signature-pad.is-invalid .dts-signature-hint {
     height: calc(100% - 48px);
     object-fit: contain;
     pointer-events: none;
+}
+
+/* .dts-cue: "do this next". One style wherever the next step lives, on staff pages (dts.css fits it to each element)
+   and client pages: the QR label after sending, the Send button once the form is ready, the kiosk's signature pad
+   then its Submit button. A gold ring with a light running round it and a gold ripple, all in step; every other
+   control keeps its plain look. */
+.dts-cue {
+    /* The fill inside the ring, and any shadow the element already wears under the ripple. */
+    --dts-queue-fill: var(--dts-paper);
+    --dts-queue-rest: 0 0 #0000;
+}
+
+/* A green button: the ring's fill matches it. */
+.dts-cue-on-green.dts-cue {
+    --dts-queue-fill: var(--dts-green);
+}
+
+/* With motion off this still gold ring is the whole cue. Keyboard focus keeps its own ring, and a tab that is already
+   open has done its job. */
+/* .dts-cue twice: this file loads before dts.css, whose own element rules (.dts-queue-icon.is-primary) must not win. */
+.dts-cue.dts-cue:not(:focus-visible, [aria-selected="true"]) {
+    outline: 2px solid var(--dts-gold);
+    outline-offset: 3px;
+}
+
+/* The running light's position; an angle property so the ring itself never moves. */
+@property --dts-queue-angle {
+    syntax: '<angle>';
+    initial-value: 0deg;
+    inherits: false;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    /* The ring is each element's own 2px border, painted with a conic gradient behind its fill, so it looks the same on
+       all of them. Pseudo-elements are out: the office chip already uses both for its route number and its arrow. */
+    .dts-cue.dts-cue:not(:hover, :focus-visible, [aria-selected="true"]) {
+        outline: none;
+        border: 2px solid transparent;
+        background:
+            linear-gradient(var(--dts-queue-fill), var(--dts-queue-fill)) padding-box,
+            conic-gradient(from var(--dts-queue-angle),
+                color-mix(in srgb, var(--dts-gold) 25%, transparent) 0 45%,
+                var(--dts-gold) 78%,
+                #fde68a 88%,
+                color-mix(in srgb, var(--dts-gold) 25%, transparent) 100%) border-box;
+        animation: dts-queue-spin 1.8s linear infinite, dts-queue-ripple 2.2s ease-out infinite;
+    }
+
+    /* A signature pad (the release block on staff pages, the kiosk on its own page): its pad resizes with the block, and a ring that changed its size would move the
+       canvas under someone's pen. So its ring is drawn just outside it (::after, unused there) and nothing resizes. */
+    .dts-cue-outside.dts-cue.dts-cue:not(:hover, :focus-visible) {
+        position: relative;
+        border: 0;
+        background: none;
+    }
+
+    .dts-cue-outside.dts-cue:not(:hover, :focus-visible)::after {
+        content: '';
+        position: absolute;
+        inset: -8px;
+        border-radius: 12px;
+        padding: 2px;
+        background: conic-gradient(from var(--dts-queue-angle),
+            color-mix(in srgb, var(--dts-gold) 25%, transparent) 0 45%,
+            var(--dts-gold) 78%,
+            #fde68a 88%,
+            color-mix(in srgb, var(--dts-gold) 25%, transparent) 100%);
+        mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        mask-composite: exclude;
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        animation: dts-queue-spin 1.8s linear infinite;
+        pointer-events: none;
+    }
+
+    @keyframes dts-queue-spin {
+        to { --dts-queue-angle: 360deg; }
+    }
+
+    @keyframes dts-queue-ripple {
+        0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--dts-gold) 55%, transparent), var(--dts-queue-rest); }
+        70%, 100% { box-shadow: 0 0 0 14px transparent, var(--dts-queue-rest); }
+    }
 }

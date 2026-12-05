@@ -154,8 +154,8 @@
             <div class="sm:col-span-2 rounded-sm border border-province-line bg-slate-50 p-4">
                 <h2 class="text-sm font-semibold text-slate-800">Privacy notice</h2>
                 {{-- The notice itself lives in its own dialog (script below); without JavaScript this is a link to /privacy. --}}
-                <a href="{{ route('privacy.notice') }}" data-open-privacy class="mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-province-green underline underline-offset-2 hover:text-province-green-dark active:text-province-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-province-green"><x-orchid-icon path="bs.shield-lock" class="size-4" /> Read the full privacy notice</a>
-                <label class="mt-3 flex items-start gap-3 text-sm font-medium text-slate-800">
+                <a href="{{ route('privacy.notice') }}" data-open-privacy class="-ml-1.5 rounded-sm border-2 border-transparent px-1 mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-province-green underline underline-offset-2 hover:text-province-green-dark active:text-province-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-province-green"><x-orchid-icon path="bs.shield-lock" class="size-4" /> Read the full privacy notice</a>
+                <label data-consent-row class="-mx-2 -mb-2 mt-1 rounded-sm border-2 border-transparent p-2 flex items-start gap-3 text-sm font-medium text-slate-800">
                     <input type="checkbox" name="privacy_consent" value="1" required @checked(old('privacy_consent')) aria-describedby="privacy-consent-error" class="size-6 shrink-0 accent-province-green">
                     <span>I have read the privacy notice and agree to the collection and use of my information for this document. <span class="text-red-700">*</span></span>
                 </label>
@@ -163,7 +163,7 @@
             </div>
 
             <div class="sm:col-span-2">
-                <button type="submit" data-submit-button class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-sm bg-province-green px-6 py-3 font-semibold text-white hover:bg-province-green-dark active:bg-province-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-province-green disabled:cursor-wait disabled:opacity-80">
+                <button type="submit" data-submit-button class="dts-cue-on-green border-2 border-transparent inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-sm bg-province-green px-6 py-3 font-semibold text-white hover:bg-province-green-dark active:bg-province-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-province-green disabled:cursor-wait disabled:opacity-80">
                     <span data-submit-idle class="inline-flex items-center gap-2"><x-orchid-icon path="bs.send" class="size-4" /> Send document</span>
                     <span data-submit-busy hidden class="inline-flex items-center gap-2"><span class="size-5 motion-safe:animate-spin rounded-full border-[3px] border-white/40 border-t-white" aria-hidden="true"></span> Sending… please wait</span>
                 </button>
@@ -297,9 +297,25 @@
             const button = form.querySelector('[data-submit-button]');
             const overlay = form.querySelector('[data-submit-overlay]');
             let overlayTimer = null;
+            // One gold ring for the next step: the privacy notice, then its consent box, then Send once every required
+            // field is filled (the browser's own check), so Send never looks ready too early.
+            const privacyLink = form.querySelector('[data-open-privacy]');
+            const consent = form.querySelector('[name="privacy_consent"]');
+            const consentRow = form.querySelector('[data-consent-row]');
+            let privacyRead = false;
+            const syncCue = () => {
+                const next = button.disabled ? null
+                    : form.checkValidity() ? button
+                        : consent.checked ? null
+                            : privacyRead ? consentRow : privacyLink;
+                [privacyLink, consentRow, button].forEach((element) => element?.classList.toggle('dts-cue', element === next));
+            };
+            privacyLink?.addEventListener('click', () => { privacyRead = true; syncCue(); });
+            ['input', 'change'].forEach((type) => form.addEventListener(type, syncCue));
             const setBusy = (busy) => {
                 clearTimeout(overlayTimer);
                 button.disabled = busy;
+                syncCue();
                 button.setAttribute('aria-busy', String(busy));
                 button.querySelector('[data-submit-idle]').hidden = busy;
                 button.querySelector('[data-submit-busy]').hidden = !busy;

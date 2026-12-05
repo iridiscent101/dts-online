@@ -107,6 +107,22 @@ class SchoolCatalogTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_school_search_ignores_spaces_and_punctuation(): void
+    {
+        $manager = User::factory()->create(['permissions' => [
+            'platform.index' => true,
+            'platform.systems.schools' => true,
+        ]]);
+        School::factory()->create(['name' => 'Sta. Fe CS']);
+        School::factory()->create(['name' => 'San Fernando IS']);
+
+        $this->actingAs($manager)
+            ->get(route('platform.systems.schools', ['school_search' => 'stafe']))
+            ->assertOk()
+            ->assertSee('Sta. Fe CS')
+            ->assertDontSee('San Fernando IS');
+    }
+
     public function test_school_manager_can_create_a_school_for_origin_suggestions(): void
     {
         $manager = User::factory()->create(['permissions' => [

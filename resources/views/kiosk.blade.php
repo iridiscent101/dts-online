@@ -78,7 +78,7 @@
 
             <div class="grid gap-2">
                 <span id="kiosk-signature-label" class="text-lg font-semibold text-slate-800">Your signature <span class="text-red-700">*</span></span>
-                <dts-signature-pad class="dts-kiosk-signature" data-required-message="Please sign inside the box first.">
+                <dts-signature-pad class="dts-kiosk-signature dts-cue-outside" data-required-message="Please sign inside the box first.">
                     <div class="dts-signature-box">
                         <canvas aria-labelledby="kiosk-signature-label" aria-describedby="kiosk-signature-hint" role="img"></canvas>
                         <span class="dts-signature-line" aria-hidden="true">Sign above this line</span>
@@ -93,7 +93,7 @@
 
             <p data-kiosk-error class="rounded-sm border border-red-300 bg-red-50 px-4 py-3 text-lg font-semibold text-red-800" role="alert" hidden></p>
 
-            <button type="submit" data-kiosk-submit class="inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-sm bg-province-green px-6 text-xl font-bold text-white hover:bg-province-green-dark active:bg-province-charcoal focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-province-gold disabled:cursor-wait disabled:opacity-80">
+            <button type="submit" data-kiosk-submit class="dts-cue-on-green border-2 border-transparent inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-sm bg-province-green px-6 text-xl font-bold text-white hover:bg-province-green-dark active:bg-province-charcoal focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-province-gold disabled:cursor-wait disabled:opacity-80">
                 <x-orchid-icon path="bs.pen" class="size-6" /> <span data-kiosk-submit-label>Submit signature</span>
             </button>
         </form>
@@ -137,6 +137,15 @@
             let current = null;
             let pauseUntil = 0;
 
+            // The next step rings gold: the signature pad, then Submit once there is a signature.
+            const pad = form.querySelector('dts-signature-pad');
+            const syncCue = () => {
+                const signed = Boolean(pad.querySelector('[data-signature-value]').value);
+                pad.classList.toggle('dts-cue', !signed);
+                submit.classList.toggle('dts-cue', signed && !submit.disabled);
+            };
+            form.addEventListener('input', syncCue);
+
             const show = (section) => [idle, form, done, cancelled].forEach((item) => { item.hidden = item !== section; });
 
             const resetForm = () => {
@@ -145,6 +154,7 @@
                 error.hidden = true;
                 submit.disabled = false;
                 submitLabel.textContent = 'Submit signature';
+                syncCue();
             };
 
             const open = (request) => {
@@ -192,6 +202,7 @@
                     return;
                 }
                 submit.disabled = true;
+                syncCue();
                 submitLabel.textContent = 'Sending…';
                 error.hidden = true;
                 try {
@@ -209,6 +220,7 @@
                 }
                 error.hidden = false;
                 submit.disabled = false;
+                syncCue();
                 submitLabel.textContent = 'Submit signature';
             });
 

@@ -95,7 +95,17 @@
                                 $queueActions = $queueActions->sortBy(fn (string $office, string $action): int => array_search($action, $actionOrder, true) === false ? 99 : array_search($action, $actionOrder, true));
                                 }
                                 @endphp
-                                <tr data-office-queue-row>
+                                @php
+                                // Only what the backend allows: the same actions the icons are built from.
+                                $nextActions = ($canConfirmPaperIntake ?? false) && $awaitsPaper
+                                ? collect(['Receive physical document/s'])
+                                : $queueActions->keys()->map(fn (string $action): string => $queueActionIcons[$action][1] ?? $action);
+                                @endphp
+                                @php
+                                // Only the top row is marked, and only when it has an action this user may take: its ways in get .dts-cue.
+                                $isNext = $loop->first && $nextActions->isNotEmpty();
+                                @endphp
+                                <tr data-office-queue-row data-tracking-number="{{ $document->tracking_number }}">
                                     @if ($canConfirmPaperIntake)
                                     @php
                                     $recordsReceipt = $queueOffices->first(fn (array $state): bool => in_array($state['office'], \App\Models\Office::RECORDS_UNIT_NAMES, true) && array_key_exists(\App\Models\DocumentMovement::ACTION_RECEIVED, app(\App\Services\DocumentRoutingService::class)->availableActionOptions(auth()->user(), $document, $state)));
@@ -104,7 +114,7 @@
                                     @endif
                                     <td>
                                         <div class="dts-record-link">
-                                            <div class="dts-record-code"><a href="{{ $queueDocumentUrl }}" data-workspace-url="{{ $queueWorkspaceUrl }}"><strong>{{ $document->tracking_number }}</strong></a>@include('orchid.partials.copy-button', ['text' => $document->tracking_number])</div><span>{{ $document->subject }}</span>
+                                            <div class="dts-record-code"><a href="{{ $queueDocumentUrl }}" @class(['dts-cue' => $isNext]) data-workspace-url="{{ $queueWorkspaceUrl }}"><strong>{{ $document->tracking_number }}</strong></a>@include('orchid.partials.copy-button', ['text' => $document->tracking_number])</div><span>{{ $document->subject }}</span>
                                         </div>
                                     </td>
                                     <td>
@@ -112,14 +122,14 @@
                                             @foreach ($queueOffices as $queueOffice)
                                             {{-- The Records Unit's holding row is replaced by the client's offices below. --}}
                                             @continue($waitingOffices->isNotEmpty() && $queueOffice['status'] === \App\Models\DocumentMovement::STATUS_AWAITING_PHYSICAL_DOCUMENT)
-                                            <a class="dts-office-status-item" data-office-queue-office href="{{ route('platform.documents.view', ['document' => $document, 'source_office' => $queueOffice['office']]) }}" data-workspace-url="{{ $queueWorkspaceUrl }}" data-workspace-office="{{ $queueOffice['office'] }}" aria-label="View {{ $queueOffice['office'] }} workflow, {{ \App\Support\StatusLabel::for($queueOffice['status']) }}">
+                                            <a @class(['dts-office-status-item', 'dts-cue' => $isNext]) data-office-queue-office href="{{ route('platform.documents.view', ['document' => $document, 'source_office' => $queueOffice['office']]) }}" data-workspace-url="{{ $queueWorkspaceUrl }}" data-workspace-office="{{ $queueOffice['office'] }}" aria-label="View {{ $queueOffice['office'] }} workflow, {{ \App\Support\StatusLabel::for($queueOffice['status']) }}">
                                                 <span class="dts-office-status-name">{{ $queueOffice['office'] }}</span>
                                                 <span class="dts-record-status" data-status="{{ str($queueOffice['status'])->lower()->replace(' ', '-') }}" {{ \App\Support\StatusLabel::titleAttribute($queueOffice['status']) }}>{{ \App\Support\StatusLabel::for($queueOffice['status']) }}</span>
                                             </a>
                                             @endforeach
                                             @if ($awaitsPaper)
                                             @foreach ($waitingOffices as $waitingOffice)
-                                            <a class="dts-office-status-item" data-office-queue-office href="{{ route('platform.documents.view', ['document' => $document, 'source_office' => $waitingOffice]) }}" data-workspace-url="{{ $queueWorkspaceUrl }}" data-workspace-office="{{ $waitingOffice }}" aria-label="View {{ $waitingOffice }} workflow, {{ \App\Models\Document::ROUTE_WAITING_FOR_PAPER }}">
+                                            <a @class(['dts-office-status-item', 'dts-cue' => $isNext]) data-office-queue-office href="{{ route('platform.documents.view', ['document' => $document, 'source_office' => $waitingOffice]) }}" data-workspace-url="{{ $queueWorkspaceUrl }}" data-workspace-office="{{ $waitingOffice }}" aria-label="View {{ $waitingOffice }} workflow, {{ \App\Models\Document::ROUTE_WAITING_FOR_PAPER }}">
                                                 <span class="dts-office-status-name">{{ $waitingOffice }}</span>
                                                 <span class="dts-record-status" data-status="waiting-for-paper-copy">{{ \App\Models\Document::ROUTE_WAITING_FOR_PAPER }}</span>
                                             </a>
@@ -132,15 +142,20 @@
                                     <td>
                                         {{-- Icon-only buttons; each label shows as a tooltip on hover and on keyboard focus. --}}
                                         <div class="dts-queue-icons">
+                                            {{-- The icons alone do not say what to do next, so the row spells it out above them. Inside the icon
+                                                 row, so the cell keeps one child and the stacked mobile layout keeps it beside its label. --}}
+                                            @if ($nextActions->isNotEmpty())
+                                            <p class="dts-queue-next" title="Next: {{ $nextActions->join(', ', ' or ') }}">{{ $nextActions->join(' · ') }}</p>
+                                            @endif
                                             @if (($canConfirmPaperIntake ?? false) && $awaitsPaper)
-                                            <button type="button" class="dts-queue-icon is-primary dts-paper-received" data-paper-received="{{ $document->tracking_number }}" data-lookup-url="{{ route('platform.documents.intake') }}" data-tooltip="Receive physical document/s" aria-label="Receive physical document/s for {{ $document->tracking_number }}"><x-orchid-icon path="bs.clipboard-check" /></button>
+                                            <button type="button" @class(['dts-queue-icon', 'is-primary', 'dts-paper-received', 'dts-cue' => $isNext]) data-paper-received="{{ $document->tracking_number }}" data-lookup-url="{{ route('platform.documents.intake') }}" data-tooltip="Receive physical document/s" aria-label="Receive physical document/s for {{ $document->tracking_number }}"><x-orchid-icon path="bs.clipboard-check" /></button>
                                             @endif
                                             @foreach ($queueActions as $action => $actionOffice)
                                             @if ($action === \App\Models\DocumentMovement::ACTION_RECEIVED)
-                                            <button type="button" @class(['dts-queue-icon', 'is-primary'=> $loop->first]) data-receive-routes="{{ $receiveOffices->toJson() }}" data-receive-url="{{ route('platform.documents.movements.store', $document) }}" data-tracking-number="{{ $document->tracking_number }}" data-tooltip="{{ $receiveOffices->count() > 1 ? 'Receive all '.$receiveOffices->count().' routes' : 'Receive' }}" aria-label="Receive {{ $document->tracking_number }} for {{ $receiveOffices->join(', ', ' and ') }}"><x-orchid-icon :path="$queueActionIcons[$action][0]" /></button>
+                                            <button type="button" @class(['dts-queue-icon', 'is-primary'=> $loop->first, 'dts-cue' => $isNext && $loop->first]) data-receive-routes="{{ $receiveOffices->toJson() }}" data-receive-url="{{ route('platform.documents.movements.store', $document) }}" data-tracking-number="{{ $document->tracking_number }}" data-tooltip="{{ $receiveOffices->count() > 1 ? 'Receive all '.$receiveOffices->count().' routes' : 'Receive' }}" aria-label="Receive {{ $document->tracking_number }} for {{ $receiveOffices->join(', ', ' and ') }}"><x-orchid-icon :path="$queueActionIcons[$action][0]" /></button>
                                             @continue
                                             @endif
-                                            <a @class(['dts-queue-icon', 'is-primary'=> $loop->first]) href="{{ route('platform.documents.view', ['document' => $document, 'source_office' => $actionOffice]) }}" data-workspace-url="{{ $queueWorkspaceUrl }}" data-workspace-office="{{ $actionOffice }}" data-workspace-action="{{ $action }}" data-tooltip="{{ ($queueActionIcons[$action][1] ?? $action).($queueOffices->count() > 1 ? ' · '.$actionOffice : '') }}" aria-label="{{ $queueActionIcons[$action][1] ?? $action }} {{ $document->tracking_number }} for {{ $actionOffice }}"><x-orchid-icon :path="$queueActionIcons[$action][0] ?? 'bs.lightning'" /></a>
+                                            <a @class(['dts-queue-icon', 'is-primary'=> $loop->first, 'dts-cue' => $isNext && $loop->first]) href="{{ route('platform.documents.view', ['document' => $document, 'source_office' => $actionOffice]) }}" data-workspace-url="{{ $queueWorkspaceUrl }}" data-workspace-office="{{ $actionOffice }}" data-workspace-action="{{ $action }}" data-tooltip="{{ ($queueActionIcons[$action][1] ?? $action).($queueOffices->count() > 1 ? ' · '.$actionOffice : '') }}" aria-label="{{ $queueActionIcons[$action][1] ?? $action }} {{ $document->tracking_number }} for {{ $actionOffice }}"><x-orchid-icon :path="$queueActionIcons[$action][0] ?? 'bs.lightning'" /></a>
                                             @endforeach
                                             {{-- Fixes for a document this office already sent (App\Support\RouteFixActions), as on the Outgoing list. --}}
                                             @php

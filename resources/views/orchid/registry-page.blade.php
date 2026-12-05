@@ -9,6 +9,10 @@
     </div>
 
     <div class="visually-hidden" data-registry-live role="status" aria-live="polite"></div>
+    {{-- Just registered: the new document's row flashes so the next step (open it, print its label) is easy to find. --}}
+    @if (filled(session('dts_next_up')))
+        <span hidden data-next-up-tracking="{{ session('dts_next_up') }}"></span>
+    @endif
     <turbo-frame id="document-registry" data-turbo-action="advance" data-bulk-label-url="{{ route('platform.documents.labels') }}" @if (request()->user()?->isAdministrator()) data-bulk-delete-url="{{ route('platform.documents.bulk-destroy') }}" @endif>
         <div class="dts-registry-feedback dts-registry-loading" aria-hidden="true"><span class="dts-registry-spinner"></span> Updating results</div>
         <div class="dts-registry-feedback dts-registry-request-error" data-registry-request-error role="alert" hidden>

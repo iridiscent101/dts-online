@@ -53,6 +53,18 @@ class PublicDocumentTrackingTest extends TestCase
         $this->assertStringContainsString('<dt class="font-medium text-slate-600">From</dt><dd class="text-slate-800">SDO-Records Unit</dd>', $html);
     }
 
+    public function test_just_after_sending_the_print_label_link_is_the_next_step(): void
+    {
+        Document::factory()->create(['tracking_number' => 'SDONV12345678914']);
+        $label = '<a href="'.route('tracking.label', 'SDONV12345678914').'" class="';
+
+        $this->withSession(['submitted' => true])->get(route('tracking.index', ['tracking' => 'SDONV12345678914']))
+            ->assertOk()->assertSee($label.'dts-cue mt-3', false);
+        // A later lookup is a plain link again.
+        $this->flushSession()->get(route('tracking.index', ['tracking' => 'SDONV12345678914']))
+            ->assertOk()->assertSee($label.'mt-3', false);
+    }
+
     public function test_guests_can_open_the_fast_track_page(): void
     {
         $this->get(route('tracking.index'))

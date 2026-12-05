@@ -3686,6 +3686,16 @@ a.dts-record-status:hover,
         animation: dts-attention 1.2s ease-out 400ms 1 both;
     }
 
+    /* What to do next after an action: a gold ring breathes twice around it, then the outline below fades out. */
+    .dts-next-up {
+        animation: dts-next-up-ring 1.1s ease-out 2 both;
+    }
+
+    @keyframes dts-next-up-ring {
+        from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--dts-gold) 60%, transparent); }
+        to { box-shadow: 0 0 0 9px transparent; }
+    }
+
     @keyframes dts-attention {
         from { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 40%, transparent); }
         to { box-shadow: 0 0 0 8px transparent; }
@@ -7293,6 +7303,20 @@ dts-workflow-routing > .dts-workspace-fields:first-child {
     text-decoration: line-through;
 }
 
+/* Action queue: the next action in words, above the icons that perform it. */
+.dts-queue-next {
+    flex-basis: 100%;
+    margin: 0;
+    /* 14px: the widest label, three actions, then fits the column on one line without being clipped. */
+    font-size: .875rem;
+    line-height: 1.3;
+    color: var(--dts-green-dark);
+    /* One line, so a row with three actions is no taller than the rest; the title attribute carries the full list. */
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
 /* Action queue: icon-only action buttons. The label shows as a tooltip on hover and on keyboard focus. */
 .dts-queue-icons {
     display: flex;
@@ -7330,6 +7354,47 @@ dts-workflow-routing > .dts-workspace-fields:first-child {
 
 .dts-queue-icon.is-primary:hover {
     background: var(--dts-green-dark);
+}
+
+/* .dts-cue (the "do this next" ring, dts-shared.css) on staff pages: the top row of the dashboard queue (its tracking
+   number, each office chip and its primary button) and, in the workspace, the Routing & History tab and the Take
+   action button while an action is waiting, then the routing form one step at a time (WorkflowRouting.syncNextCue),
+   including a release's signature block before its save. These rules only fit the ring to each element. */
+.dts-queue-icon.dts-cue,
+.dts-button-primary.dts-cue {
+    --dts-queue-fill: var(--dts-green);
+}
+
+.dts-office-status-item.dts-cue {
+    --dts-queue-rest: 0 2px 0 var(--dts-green-a25), 0 4px 10px var(--dts-shadow-14);
+}
+
+/* The ring hugs the action buttons instead of running to the edge of the form. */
+.dts-action-choice-list.dts-cue {
+    width: fit-content;
+}
+
+.dts-workspace-tabs button.dts-cue {
+    --dts-queue-fill: #e5eaf0;
+    --dts-queue-rest: 0 -2px 5px rgb(29 48 67 / 0.06);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    /* The tracking link has no border or padding of its own: room for the ring, given back by the margin so the row
+       does not move. */
+    .dts-record-code a.dts-cue:not(:hover, :focus-visible) {
+        padding: 2px;
+        margin: -4px;
+        border-radius: 6px;
+    }
+
+    /* The routing form's action buttons are cued as one group: a ring round all of them (not the empty row beside
+       them), with room given back. */
+    .dts-action-choice-list.dts-cue:not(:hover, :focus-visible) {
+        padding: 4px;
+        margin: -6px;
+        border-radius: 12px;
+    }
 }
 
 .dts-queue-icon:focus-visible {
@@ -9395,4 +9460,11 @@ dts-workflow-routing input[data-destination-select] {
         from { opacity: 0; transform: translateY(-5px) scale(.99); }
         to { opacity: 1; transform: none; }
     }
+}
+
+/* The next action after the one just taken, flashed by dts.js. The outline shows with or without animation, so staff
+   who turn motion off still see where to look. */
+.dts-next-up {
+    outline: 2px solid var(--dts-gold);
+    outline-offset: 3px;
 }

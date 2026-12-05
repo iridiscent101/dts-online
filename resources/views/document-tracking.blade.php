@@ -85,7 +85,7 @@
                         @endif
                     </div>
                     <div class="border-t border-white/25 pt-5 lg:border-0 lg:pt-0">
-                        <a href="{{ route('submission.create') }}" data-open-submission class="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-sm border-2 border-white bg-white px-6 text-base font-semibold text-province-green no-underline hover:bg-province-cream active:bg-province-green-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:w-auto">
+                        <a href="{{ route('submission.create') }}" data-open-submission class="{{ session('submitted') ? '' : 'dts-cue ' }}inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-sm border-2 border-white bg-white px-6 text-base font-semibold text-province-green no-underline hover:bg-province-cream active:bg-province-green-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:w-auto">
                             <x-orchid-icon path="bs.send" class="size-4" /> Send a document
                         </a>
                     </div>
@@ -221,7 +221,7 @@
                                 <div>
                                     <strong class="text-base font-semibold text-slate-900">Save your tracking QR code</strong>
                                     <p class="mt-1 text-sm text-slate-600">Save or print the label. Scan the QR code to track the document.</p>
-                                    <a href="{{ route('tracking.label', $document->tracking_number) }}" class="mt-3 inline-flex min-h-11 items-center gap-2 rounded-sm border border-province-green bg-white px-3 text-sm font-semibold text-province-green no-underline hover:bg-province-green-wash active:bg-province-green-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-province-green"><x-orchid-icon path="bs.printer" class="size-4" /> Print label</a>
+                                    <a href="{{ route('tracking.label', $document->tracking_number) }}" class="{{ session('submitted') ? 'dts-cue ' : '' }}mt-3 inline-flex min-h-11 items-center gap-2 rounded-sm border border-province-green bg-white px-3 text-sm font-semibold text-province-green no-underline hover:bg-province-green-wash active:bg-province-green-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-province-green"><x-orchid-icon path="bs.printer" class="size-4" /> Print label</a>
                                     {{-- Print receipt is hidden while the office checks whether clients need it; the receipt page (tracking.receipt) stays.
                                          To bring it back, restore this link:
                                     <a href="{{ route('tracking.receipt', $document->tracking_number) }}" class="mt-3 inline-flex min-h-10 items-center gap-2 rounded-sm border border-province-green bg-white px-3 text-sm font-semibold text-province-green no-underline hover:bg-province-green-wash active:bg-province-green-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-province-green"><x-orchid-icon path="bs.printer" class="size-4" /> Print receipt</a> --}}

@@ -139,8 +139,25 @@ function dtsToast(message, type = 'success') {
     return true;
 }
 
-function dtsToastAfterReload(message, type = 'success') {
-    try { sessionStorage.setItem('dts-toast', JSON.stringify({ message, type })); } catch { /* The page still reloads. */ }
+function dtsToastAfterReload(message, type = 'success', nextTracking = null) {
+    try { sessionStorage.setItem('dts-toast', JSON.stringify({ message, type, next: nextTracking })); } catch { /* The page still reloads. */ }
+}
+
+// A finished action should point at the next one: whatever the staff member acts on next flashes once, briefly.
+function dtsNextUp(target, root = document) {
+    const element = typeof target === 'string' ? root.querySelector(target) : target;
+    if (!element) return;
+    element.classList.remove('dts-next-up');
+    void element.offsetWidth; // restarts the flash when the same element comes up again
+    element.classList.add('dts-next-up');
+    setTimeout(() => element.classList.remove('dts-next-up'), 2600);
+}
+
+// The next step after a page reload: a tracking number left behind by the action (client side) or by the server
+// redirect that followed it. Both point at the row for that document.
+function flashPendingNextUp(tracking) {
+    if (!tracking) return;
+    dtsNextUp(`[data-tracking-number="${CSS.escape(tracking)}"]`);
 }
 
 function showPendingDtsToast() {
@@ -151,6 +168,11 @@ function showPendingDtsToast() {
     } catch { /* Storage blocked: nothing waiting. */ }
     // The toast controller may connect a moment after the page loads.
     if (pending && !dtsToast(pending.message, pending.type)) setTimeout(() => dtsToast(pending.message, pending.type), 300);
+    // The server marker is used once, so a later visit to the same page does not flash again.
+    const marker = document.querySelector('[data-next-up-tracking]');
+    const tracking = pending?.next || marker?.dataset.nextUpTracking;
+    marker?.removeAttribute('data-next-up-tracking');
+    flashPendingNextUp(tracking);
 }
 
 document.addEventListener('turbo:load', showPendingDtsToast);
@@ -875,7 +897,7 @@ document.addEventListener('click', async (event) => {
         return;
     }
     dtsToast(result.message || 'Routing update saved.');
-    try { await refreshWorkspace(dialog); }
+    try { await refreshWorkspace(dialog); dtsNextUp('[data-next-up]', dialog); }
     catch (error) { errors.textContent = error.message; errors.hidden = false; }
     finally {
         if (timelineLoading.isConnected) timelineLoading.hidden = true;
@@ -1615,6 +1637,8 @@ class WorkflowRouting extends HTMLElement {
             if (event.target.matches('[data-destination-select]')) this.syncDestinationPanel();
             if (event.target.matches('[data-workflow-action]')) this.syncDestinationPanel();
         }, options);
+        // After the handlers above have set which fields are required, move the gold cue on.
+        ['input', 'change', 'click'].forEach((type) => this.addEventListener(type, () => this.syncNextCue(), options));
 
         this.setupActionChoices(options);
         this.syncActionOptions();
@@ -1989,6 +2013,32 @@ class WorkflowRouting extends HTMLElement {
         const submitLabel = this.parentElement?.querySelector('[data-workflow-submit-label]');
         const chosen = this.actionChoices.querySelector(`[data-action-choice="${selected}"]`);
         if (submitLabel) submitLabel.textContent = this.receiveOnly ? 'Receive' : chosen ? chosen.textContent : 'Update route';
+        this.syncNextCue();
+    }
+
+    // The gold .dts-cue walks the routing form one step at a time: the action buttons until one is chosen, then the
+    // first field the browser still finds missing (a destination for Forward, the reason for Restore), then the save
+    // button. Only what the form itself would accept, so the cue never says "ready" before the save would go through.
+    syncNextCue() {
+        const choices = this.actionChoices?.querySelector('[data-action-choice-list]');
+        const save = this.parentElement?.querySelector('[data-workspace-routing-save]');
+        const signatureBlock = this.querySelector('[data-release-signature]');
+        const selected = this.querySelector('[data-workflow-action]')?.value || '';
+        // Hidden within the form (another action's fields), not merely on the closed Routing tab.
+        const shown = (field) => { for (let e = field; e && e !== this; e = e.parentElement) if (e.hidden) return false; return true; };
+        const missing = [...this.querySelectorAll('input, select, textarea')]
+            .find((field) => !field.disabled && shown(field) && !field.checkValidity());
+        // Release: the recipient signs first, at the counter or on the kiosk, then the release is saved. While the kiosk
+        // is waiting for them nothing is cued (its own spinner says so); the signature is optional, so this only guides.
+        const signature = selected === 'released' ? this.querySelector('[data-release-signature]') : null;
+        const signed = Boolean(signature?.querySelector('[data-signature-value]')?.value);
+        const kioskWaiting = Boolean(signature?.querySelector('[data-kiosk-send]')?.disabled);
+        const next = !this.receiveOnly && !selected && choices && !choices.hidden ? choices
+            : missing ? missing
+                : signature && !signed ? (kioskWaiting ? null : signature)
+                    : this.receiveOnly || selected ? save : null;
+        [choices, save, signatureBlock, ...this.querySelectorAll('.dts-cue')].forEach((element) => element?.classList.remove('dts-cue'));
+        next?.classList.add('dts-cue');
     }
 
     syncDestinationRows() {
@@ -2402,6 +2452,7 @@ document.addEventListener('click', async (event) => {
         // Show the new entry where it belongs: that office's history.
         [...dialog.querySelectorAll('[data-workspace-route]')].find((route) => route.dataset.workspaceRoute === office)?.click();
         dtsToast(result.message || 'Remark added.');
+        dtsNextUp('[data-next-up]', dialog);
     } catch (error) {
         errors.textContent = error.message;
         errors.hidden = false;
@@ -3038,7 +3089,7 @@ document.addEventListener('click', async (event) => {
     dtsToastAfterReload(`${received} document(s) received.`, failed.length ? 'warning' : 'success');
     if (window.Turbo) window.Turbo.visit(window.location.href, { action: 'replace' });
     else window.location.reload();
-});
+}, true);
 
 document.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-admin-bulk-remove]');
@@ -3357,7 +3408,7 @@ document.addEventListener('click', async (event) => {
 
         const outcome = await confirmPaperReceipt(lookupUrl, data);
         if (outcome.message || outcome.latest) {
-            dtsToastAfterReload(outcome.message ? paperSentText(forward) : 'Already received.');
+            dtsToastAfterReload(outcome.message ? paperSentText(forward) : 'Already received.', 'success', button.dataset.paperReceived);
             window.location.reload();
             return;
         }
@@ -3633,6 +3684,7 @@ function setKioskStatus(block, message, { waiting = false, cancellable = false, 
     status.querySelector('[data-kiosk-spinner]').hidden = !waiting;
     status.querySelector('[data-kiosk-cancel]').hidden = !cancellable;
     block.querySelector('[data-kiosk-send]').disabled = waiting;
+    block.closest('dts-workflow-routing')?.syncNextCue?.();
 }
 
 function stopKioskPolling(block) {

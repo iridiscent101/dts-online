@@ -1396,7 +1396,8 @@ class DepEdDashboardTest extends TestCase
             ->assertDontSee('Done this week')
             ->assertDontSee('Recent documents');
         // The tracking number opens the workspace on its Details tab: no office, which would jump to Routing.
-        $this->assertMatchesRegularExpression('/<div class="dts-record-code"><a href="[^"]+" data-workspace-url="[^"]+"><strong>/', $recordsDashboard->getContent());
+        // The top row's link may also carry class="dts-cue" (the next-action cue); that does not change where it goes.
+        $this->assertMatchesRegularExpression('/<div class="dts-record-code"><a href="[^"]+"(?: class="[^"]*")? data-workspace-url="[^"]+"><strong>/', $recordsDashboard->getContent());
 
         $this->actingAs($budget)
             ->get(route('platform.main'))

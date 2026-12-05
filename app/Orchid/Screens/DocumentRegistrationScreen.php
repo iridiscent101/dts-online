@@ -141,7 +141,9 @@ class DocumentRegistrationScreen extends Screen
 
         Toast::success("Document {$document->tracking_number} was registered.");
 
-        return redirect()->route('platform.documents');
+        // dts_next_up makes the new document's row flash in the registry, so the next step is easy to find. It is a
+        // flash, not a query parameter: the URL stays clean and a refresh does not flash the row again.
+        return redirect()->route('platform.documents')->with('dts_next_up', $document->tracking_number);
     }
 
     /**

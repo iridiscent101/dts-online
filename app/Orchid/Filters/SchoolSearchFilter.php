@@ -28,7 +28,12 @@ class SchoolSearchFilter extends Filter
             return $builder;
         }
 
-        return $builder->where('name', 'like', "%{$search}%");
+        $normalizedSearch = str_replace(['.', ' '], '', $search);
+
+        return $builder->whereRaw(
+            "REPLACE(REPLACE(name, '.', ''), ' ', '') LIKE ?",
+            ["%{$normalizedSearch}%"],
+        );
     }
 
     /**
